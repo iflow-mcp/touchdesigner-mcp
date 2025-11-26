@@ -27,6 +27,9 @@ class IApiService(Protocol):
     def exec_node_method(
         self, node_path: str, method: str, args: List, kwargs: Dict
     ) -> Result: ...
+    def check_node_errors(
+        self, node_path: str, check_children: bool = False
+    ) -> Result: ...
 
 
 class TouchDesignerApiService(IApiService):
@@ -422,6 +425,76 @@ class TouchDesignerApiService(IApiService):
                 raise error_result("Failed to update any properties")
             else:
                 raise error_result("No matching properties to update")
+
+    def check_node_errors(
+        self, node_path: str, check_children: bool = False
+    ) -> Result:
+        """Check for errors in the node at the specified path
+
+        Args:
+            node_path: Path to the node to check for errors
+            check_children: Whether to recursively check child nodes for errors
+
+        Returns:
+            Result: Success with error list or error result with message
+        """
+        node = td.op(node_path)
+
+        if node is None or not node.valid:
+            raise error_result(f"Node not found at path: {node_path}")
+
+        # Get errors from the node
+        node_errors = []
+        if hasattr(node, 'errors') and callable(node.errors):
+            try:
+                errors = node.errors()
+                if errors:
+                    node_errors = [str(err) for err in errors]
+            except Exception as e:
+                log_message(
+                    f"Error getting errors from node {node_path}: {str(e)}",
+                    LogLevel.WARNING
+                )
+
+        result_data = {
+            "nodeErrors": node_errors
+        }
+
+        # Optionally check child nodes
+        if check_children:
+            child_errors = {}
+            try:
+                children = node.findChildren(depth=1)
+                for child in children:
+                    if hasattr(child, 'errors') and callable(child.errors):
+                        try:
+                            child_error_list = child.errors()
+                            if child_error_list:
+                                child_errors[child.path] = [str(err) for err in child_error_list]
+                        except Exception as e:
+                            log_message(
+                                f"Error getting errors from child node {child.path}: {str(e)}",
+                                LogLevel.DEBUG
+                            )
+            except Exception as e:
+                log_message(
+                    f"Error checking child nodes of {node_path}: {str(e)}",
+                    LogLevel.WARNING
+                )
+
+            if child_errors:
+                result_data["childErrors"] = child_errors
+            else:
+                result_data["childErrors"] = None
+        else:
+            result_data["childErrors"] = None
+
+        log_message(
+            f"Checked errors for node {node_path}: {len(node_errors)} errors found",
+            LogLevel.DEBUG
+        )
+
+        return success_result(result_data)
 
     def _get_node_properties(self, node):
         params_dict = {}

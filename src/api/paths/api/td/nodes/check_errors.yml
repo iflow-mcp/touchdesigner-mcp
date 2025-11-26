@@ -1,0 +1,61 @@
+post:
+  summary: Check errors in the specified node
+  description: |
+    Check for errors in the node at the specified path.
+    This is equivalent to calling `op('nodePath').errors()` in TouchDesigner's Python API.
+    Returns a list of error messages if any errors exist, or an empty list if the node is error-free.
+  operationId: check_node_errors
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required:
+            - nodePath
+          properties:
+            nodePath:
+              type: string
+              description: Path to the node to check for errors (e.g., /project1/null1)
+            checkChildren:
+              type: boolean
+              default: false
+              description: Whether to recursively check child nodes for errors
+  responses:
+    '200':
+      description: Error check successful
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - success
+              - data
+              - error
+            properties:
+              success:
+                type: boolean
+                description: Whether the operation was successful
+              data:
+                nullable: true
+                type: object
+                required:
+                  - nodeErrors
+                properties:
+                  nodeErrors:
+                    type: array
+                    description: List of error messages from the node
+                    items:
+                      type: string
+                  childErrors:
+                    type: object
+                    nullable: true
+                    description: Map of child node paths to their error messages (only if checkChildren is true)
+                    additionalProperties:
+                      type: array
+                      items:
+                        type: string
+              error:
+                nullable: true
+                type: string
+                description: Error message if the operation was not successful

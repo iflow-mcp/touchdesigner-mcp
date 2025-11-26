@@ -1,4 +1,5 @@
 import type {
+	CheckNodeErrors200ResponseData,
 	CreateNode200ResponseData,
 	DeleteNode200ResponseData,
 	ExecNodeMethod200ResponseData,
@@ -139,6 +140,61 @@ export function formatExecNodeMethodResult(
 		template: opts.detailLevel === "detailed" ? "detailedPayload" : "default",
 		context: { title: "Execute Node Method", callSignature },
 		structured: { ...context, result: data?.result },
+	});
+}
+
+export function formatCheckNodeErrorsResult(
+	data: CheckNodeErrors200ResponseData,
+	nodePath: string,
+	options?: FormatterOpts,
+): string {
+	const opts = mergeFormatterOptions(options);
+
+	const nodeErrors = data?.nodeErrors ?? [];
+	const childErrors = data?.childErrors ?? {};
+	const hasNodeErrors = nodeErrors.length > 0;
+	const hasChildErrors = childErrors && Object.keys(childErrors).length > 0;
+
+	if (!hasNodeErrors && !hasChildErrors) {
+		const text =
+			opts.detailLevel === "minimal"
+				? "✓ No errors"
+				: `✓ No errors found in node '${nodePath}'`;
+		return finalizeFormattedText(text, opts, {
+			context: { title: "Check Node Errors", nodePath, errorCount: 0 },
+			structured: data,
+		});
+	}
+
+	let text = "";
+	if (hasNodeErrors) {
+		const errorList =
+			opts.detailLevel === "minimal"
+				? `${nodeErrors.length} error(s)`
+				: nodeErrors.map((err, i) => `${i + 1}. ${err}`).join("\n");
+		text =
+			opts.detailLevel === "minimal"
+				? `⚠️ ${errorList} in '${nodePath}'`
+				: `⚠️ Errors in '${nodePath}':\n${errorList}`;
+	}
+
+	if (hasChildErrors && opts.detailLevel !== "minimal") {
+		const childErrorCount = Object.keys(childErrors).length;
+		const childErrorSummary = Object.entries(childErrors)
+			.map(([path, errors]) => `  ${path}: ${errors.length} error(s)`)
+			.join("\n");
+		text += `\n\nChild node errors (${childErrorCount}):\n${childErrorSummary}`;
+	}
+
+	return finalizeFormattedText(text, opts, {
+		template: opts.detailLevel === "detailed" ? "detailedPayload" : "default",
+		context: {
+			title: "Check Node Errors",
+			nodePath,
+			errorCount: nodeErrors.length,
+			childErrorCount: hasChildErrors ? Object.keys(childErrors).length : 0,
+		},
+		structured: data,
 	});
 }
 
