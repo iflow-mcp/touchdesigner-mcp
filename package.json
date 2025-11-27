@@ -1,5 +1,5 @@
 {
-	"name": "touchdesigner-mcp-server",
+	"name": "@iflow-mcp/touchdesigner-mcp-server",
 	"version": "1.2.0",
 	"description": "MCP server for TouchDesigner",
 	"repository": {
